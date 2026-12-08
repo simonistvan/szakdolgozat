@@ -14,15 +14,33 @@ import javafx.scene.layout.VBox;
 import java.io.IOException;
 import java.util.List;
 
+/**
+ * A fájlkezelő alkalmazás fő vezérlője.
+ * Feladata, hogy a két panel közötti fájlkezelési műveleteket (másolás, áthelyezés) koordinálja.
+ * Valamint a két panel (jobb- és baloldali panel) betöltése.
+ */
+
 public class MainController {
 
+    /**
+     * Bal oldali panel konténere
+     */
     @FXML private AnchorPane leftPanel;
+    /**
+     * Jobb oldali panel konténere
+     */
     @FXML private AnchorPane rightPanel;
 
     private FileController leftController;
     private FileController rightController;
     private final FileOperationService fileService = new FileOperationService();
 
+    /**
+     * Inicializálja a főablakot az FXML betöltése után.
+     * Panelek betöltése után beállítja a gombokhoz tartozó eseménykezelőket.
+     *
+     * @throws IOException ha a panelhez tartozó FXML fájl betöltése sikertelen.
+     */
     @FXML
     public void initialize() throws IOException {
         leftController = loadPanel(leftPanel);
@@ -30,6 +48,14 @@ public class MainController {
 
         setupActions();
     }
+
+    /**
+     * Betölti egyszer a megadott FXML fájlt egy AnchorPane konténerbe és méretre igazítja.
+     *
+     * @param container az a konténer, amelybe betöltésre kerül a panel.
+     * @return a betöltött panelhez tartozó {@link FileController} példány.
+     * @throws IOException ha az FXML fájl nem olvasható vagy egyéb hiba történt.
+     */
 
     private FileController loadPanel(AnchorPane container) throws IOException {
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/fileexplorer/fileexplorer/panels.fxml"));
@@ -44,6 +70,11 @@ public class MainController {
         return loader.getController();
     }
 
+    /**
+     * Megvalósítja a két panel közötti műveletek helyes sorrendjét.
+     * Jobbról balra, valamint balról jobbra történő logika alapján.
+     */
+
     private void setupActions() {
         // Balról jobbra műveletek
         leftController.copyButton.setOnAction(e -> executeOperation(leftController, rightController, "copy"));
@@ -53,6 +84,19 @@ public class MainController {
         rightController.copyButton.setOnAction(e -> executeOperation(rightController, leftController, "copy"));
         rightController.moveButton.setOnAction(e -> executeOperation(rightController, leftController, "move"));
     }
+
+    /**
+     * A paraméterben kapott feladat típusa alapján egy fájlkezelési műveletet hajt végre.
+     * Ellenőrzi, hogy került-e kijelölésre olyan állomány, amelyre szeretnénk a feladatot végrehajtani, amennyiben nem
+     * akkor egy hibaüzenetet mutat a felhasználó felé.
+     * A sikeres ellenőrzések után egy háttérszálon elindítja a megadott feladatot a megadott paraméterekkel és egy visszajelző ablakban mutatja a feladatot.
+     * A feladat után frissíti a paneleket, hogy a megfelelő állományok jelenjenek meg.
+     *
+     *
+     * @param src a forráspanel vezérlője, ahol vannak azok az állományok amikre szeretnénk a feladatot végrehajtan.
+     * @param dest a célpanel vezérlője, ahova szeretnénk az állományokat mozgatni vagy másolni.
+     * @param type a paraméterben átadott feladat típusa.
+     */
 
     private void executeOperation(FileController src, FileController dest, String type) {
         List<StorageItem> selected = src.getSelectedItems();

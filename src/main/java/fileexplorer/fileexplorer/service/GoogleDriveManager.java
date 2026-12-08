@@ -7,6 +7,8 @@ import com.google.api.services.drive.model.Permission;
 import com.google.api.services.drive.model.PermissionList;
 import com.google.api.services.drive.model.About;
 import fileexplorer.fileexplorer.auth.GoogleDriveAuth;
+import javafx.application.Platform;
+import javafx.scene.control.Alert;
 
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -140,34 +142,73 @@ public class GoogleDriveManager {
      * @throws IOException a hiba történik a Google Drive API-val való kommunikáció során
      */
 
-    public void removeFromFile(String fileId) throws IOException {
+    public boolean removeFromFile(String fileId) {
+        try {
+            About about = driveService.about().get()
+                    .setFields("user(emailAddress,permissionId)")
+                    .execute();
+            String myEmail = about.getUser().getEmailAddress();
+            String myPermId = about.getUser().getPermissionId();
 
-        About about = driveService.about().get()
-                .setFields("user(emailAddress)")
-                .execute();
-        String myEmail = about.getUser().getEmailAddress();
+            PermissionList plist = driveService.permissions()
+                    .list(fileId)
+                    .setSupportsAllDrives(true)
+                    .setFields("permissions(id,emailAddress,type)")
+                    .execute();
 
-        PermissionList plist = driveService.permissions()
-                .list(fileId)
-                .setSupportsAllDrives(true)
-                .setFields("permissions(id,emailAddress,type)")
-                .execute();
+            if (plist.getPermissions() == null) {
+                showAlert(Alert.AlertType.WARNING, "Figyelmeztetés", "Nem található jogosultsági lista ehhez a fájlhoz.");
+                return false;
+            }
 
-        if (plist.getPermissions() == null) return;
+            Permission mine = plist.getPermissions().stream()
+                    .filter(p -> "user".equals(p.getType()))
+                    .filter(p -> (myPermId != null && myPermId.equals(p.getId())) ||
+                            (p.getEmailAddress() != null && myEmail.equalsIgnoreCase(p.getEmailAddress())))
+                    .findFirst()
+                    .orElse(null);
 
-        Permission mine = plist.getPermissions().stream()
-                .filter(p -> "user".equals(p.getType()))
-                .filter(p -> p.getEmailAddress() != null && myEmail.equalsIgnoreCase(p.getEmailAddress()))
-                .findFirst()
-                .orElse(null);
+            if (mine == null) {
+                showAlert(Alert.AlertType.WARNING, "Eltávolítás sikertelen",
+                        "Nem található saját felhasználói jogosultság (lehet, hogy csak linkkel vagy csoporton keresztül éred el).");
+                return false;
+            }
 
-        if (mine == null) return;
+            driveService.permissions()
+                    .delete(fileId, mine.getId())
+                    .setSupportsAllDrives(true)
+                    .execute();
 
-        driveService.permissions()
-                .delete(fileId, mine.getId())
-                .setSupportsAllDrives(true)
-                .execute();
+            showAlert(Alert.AlertType.INFORMATION, "Sikeres művelet", "A megosztott fájl eltávolítva a saját listádról.");
+            return true;
+
+        } catch (GoogleJsonResponseException ex) {
+            if (ex.getStatusCode() == 403) {
+                showAlert(Alert.AlertType.ERROR, "Hozzáférés megtagadva (403)",
+                        "Házirend vagy jogosultsági korlátozás miatt nem módosítható a hozzáférés.");
+            } else if (ex.getStatusCode() == 404) {
+                showAlert(Alert.AlertType.WARNING, "Nem található (404)",
+                        "Az állomány már nem létezik, vagy nincs hozzá hozzáférésed.");
+            } else {
+                showAlert(Alert.AlertType.ERROR, "Google Drive API hiba",
+                        "Váratlan API hiba (" + ex.getStatusCode() + "): " + ex.getDetails().getMessage());
+            }
+            return false;
+        } catch (IOException e) {
+            showAlert(Alert.AlertType.ERROR, "Hálózati hiba", "Nem sikerült a jogosultság törlése: " + e.getMessage());
+            return false;
+        }
     }
+
+        private void showAlert(Alert.AlertType type, String title, String content) {
+            Platform.runLater(() -> {
+                Alert alert = new Alert(type);
+                alert.setTitle(title);
+                alert.setHeaderText(null);
+                alert.setContentText(content);
+                alert.showAndWait();
+            });
+        }
 
     /**
      * Ez a metódus végzi a Google Drive elemek törlését. Mivel Google Drive-on találhatóak megosztott elemek is,
@@ -197,24 +238,12 @@ public class GoogleDriveManager {
                         .setSupportsAllDrives(true)
                         .execute();
 
-                System.out.println("A(z) "+ fileId + " a lomtárba lett helyezve.");
+                showAlert(Alert.AlertType.INFORMATION, "Sikeres törlés", "A saját állomány a lomtárba lett helyezve.");
             } else {
-                try {
-                    removeFromFile(fileId);
-                    System.out.println("Állomány törölve!");
-                } catch (GoogleJsonResponseException ex) {
-                    if (ex.getStatusCode() == 403) {
-                        System.out.println("403 policy, nem lehetséges módosítani a jogosultságot.");
-                    } else if (ex.getStatusCode() == 404) {
-                        System.out.println("404 (nincs már hozzáférés / nem létezik)");
-                    } else {
-                        throw ex;
-                    }
-                }
+                removeFromFile(fileId);
             }
-
         } catch (Exception e) {
-            System.err.println("[DELETE] hiba: " + e.getMessage());
+            showAlert(Alert.AlertType.ERROR, "Törlési hiba", "Hiba történt a művelet közben: " + e.getMessage());
         }
     }
 

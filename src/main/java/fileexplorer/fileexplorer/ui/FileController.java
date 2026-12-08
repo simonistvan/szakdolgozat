@@ -345,7 +345,7 @@ public class FileController {
             }
 
 
-            Task<Void> task = fileService.renameTask(selected, provider, newName);
+            Task<Void> task = fileService.renameTask(selected, provider, newNameTrim);
 
             task.setOnSucceeded(e -> {
                 loadFiles();

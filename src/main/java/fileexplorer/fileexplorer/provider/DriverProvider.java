@@ -17,7 +17,6 @@ import java.util.stream.Collectors;
  * A Google Drive szerverin tárolt állományokat {@link DriverItem} objektumként kezeli.
  * **/
 
-
 public class DriverProvider implements StorageProvider {
 
     private final GoogleDriveManager manager;
