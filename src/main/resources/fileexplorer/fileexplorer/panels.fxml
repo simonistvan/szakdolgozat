@@ -24,7 +24,7 @@
                 <ComboBox fx:id="rootsMenu" onAction="#onSelected" prefHeight="39.0" prefWidth="80.0" />
                 <Button fx:id="logoutButton" onAction="#handleLogOut" prefHeight="39.0" text="Kijelentkezés" visible="false" managed="false" />
                 <TextArea fx:id="currentPath" prefHeight="39.0" HBox.hgrow="ALWAYS" />
-                <Button fx:id="goBack" onMouseClicked="#goBack" prefHeight="39.0" text="..." />
+                <Button fx:id="goBack" onMouseClicked="#goBack" prefHeight="39.0" text="Visszalép" />
             </children>
         </HBox>
 
